@@ -4,6 +4,8 @@ from logic import *
 import schedule
 import threading
 import time
+import os
+import cv2
 from config import *
 
 bot = TeleBot(API_TOKEN)
@@ -29,6 +31,40 @@ def handle_rating(message):
     res = '\n'.join(res)
     res = f'|USER_NAME    |COUNT_PRIZE|\n{"_"*26}\n' + res
     bot.send_message(message.chat.id, res)
+
+
+@bot.message_handler(commands=['my_score'])
+def get_my_score(message):
+    """
+    Хендлер для команды /my_score: отправляет коллаж со всеми призами
+
+    Полученные пользователем картинки показываются в оригинале,
+    а те, которые он не получил, остаются зашифрованными.
+    """
+    user_id = message.chat.id
+    prizes = [x[0] for x in manager.get_winners_img(user_id)]  # файлы, которые получил пользователь
+
+    all_images = sorted(x for x in os.listdir('img') if x.lower().endswith(('.jpg', '.jpeg', '.png')))
+    if not all_images:
+        bot.send_message(user_id, 'Пока нет ни одной картинки для коллажа.')
+        return
+
+    os.makedirs('hidden_img', exist_ok=True)
+    image_paths = []
+    for name in all_images:
+        if name in prizes:
+            image_paths.append(f'img/{name}')
+        else:
+            if not os.path.exists(f'hidden_img/{name}'):
+                hide_img(name)  # зашифрованной копии ещё нет (картинку не рассылали), создаём
+            image_paths.append(f'hidden_img/{name}')
+
+    collage = create_collage(image_paths)
+    collage_path = f'collage_{user_id}.jpg'
+    cv2.imwrite(collage_path, collage)
+    with open(collage_path, 'rb') as photo:
+        bot.send_photo(user_id, photo, caption=f'Твои достижения: {len(prizes)} из {len(all_images)} 🏆')
+    os.remove(collage_path)  # временный файл больше не нужен
 
 
 @bot.callback_query_handler(func=lambda call: True)

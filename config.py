@@ -1,6 +1,2 @@
-<<<<<<< HEAD
 API_TOKEN = '9155338349:AAExA4-2nyEDj4q5Av0bLTmR8_B63m2FFM0'
-=======
-API_TOKEN = ''
->>>>>>> 77fc56d49c45a5d9a2b57636443f79322e31ab17
 DATABASE = 'data.db'

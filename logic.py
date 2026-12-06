@@ -3,6 +3,8 @@ from datetime import datetime
 from config import DATABASE
 import os
 import cv2
+import numpy as np
+from math import sqrt, ceil, floor
 
 class DatabaseManager:
     def __init__(self, database):
@@ -118,6 +120,18 @@ class DatabaseManager:
             ''')
             return cur.fetchall()
 
+    def get_winners_img(self, user_id):
+        # Картинки, которые получил пользователь: список кортежей (имя_файла,)
+        conn = sqlite3.connect(self.database)
+        with conn:
+            cur = conn.cursor()
+            cur.execute('''
+SELECT image FROM winners
+INNER JOIN prizes ON
+winners.prize_id = prizes.prize_id
+WHERE user_id = ?''', (user_id, ))
+            return cur.fetchall()
+
 
 def hide_img(img_name):
     image = cv2.imread(f'img/{img_name}')
@@ -125,6 +139,26 @@ def hide_img(img_name):
     pixelated_image = cv2.resize(blurred_image, (30, 30), interpolation=cv2.INTER_NEAREST)
     pixelated_image = cv2.resize(pixelated_image, (image.shape[1], image.shape[0]), interpolation=cv2.INTER_NEAREST)
     cv2.imwrite(f'hidden_img/{img_name}', pixelated_image)
+
+
+def create_collage(image_paths):
+    # Склеивает картинки в одну сетку: столбцов floor(sqrt(n)), строк ceil(n / столбцов)
+    images = [cv2.imread(path) for path in image_paths]
+    height, width = images[0].shape[:2]
+    # Все картинки приводим к размеру первой, иначе они не поместятся в одну сетку
+    images = [cv2.resize(image, (width, height)) for image in images]
+
+    num_images = len(images)
+    num_cols = floor(sqrt(num_images))  # Количество картинок по горизонтали
+    num_rows = ceil(num_images / num_cols)  # Количество картинок по вертикали
+    # Создание пустого коллажа
+    collage = np.zeros((num_rows * height, num_cols * width, 3), dtype=np.uint8)
+    # Размещение изображений на коллаже
+    for i, image in enumerate(images):
+        row = i // num_cols
+        col = i % num_cols
+        collage[row * height:(row + 1) * height, col * width:(col + 1) * width, :] = image
+    return collage
 
 if __name__ == '__main__':
     manager = DatabaseManager(DATABASE)
